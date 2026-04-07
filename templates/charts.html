@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EV Analytics — EV Deal Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .charts-hero { padding: 60px 0 40px; text-align: center; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      padding-bottom: 80px;
+    }
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .chart-card.wide { grid-column: span 2; }
+    .chart-title {
+      font-size: 1rem; font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .chart-sub {
+      font-size: 13px; color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .chart-wrap { position: relative; height: 280px; }
+    .chart-wrap.tall { height: 360px; }
+    .loading-chart {
+      display: flex; align-items: center; justify-content: center;
+      height: 280px; color: var(--muted); font-size: 14px;
+    }
+    .summary-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; margin-bottom: 40px;
+    }
+    @media (max-width: 800px) {
+      .charts-grid { grid-template-columns: 1fr; }
+      .chart-card.wide { grid-column: span 1; }
+      .summary-bar { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <span class="logo-text">EV<span class="accent">Deal</span></span>
+      </div>
+      <nav class="nav-pills">
+        <a href="/"          class="pill">Predict</a>
+        <a href="/charts"    class="pill active">Analytics</a>
+        <a href="/#stats"    class="pill">Model Stats</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="charts-hero">
+    <div class="container">
+      <div class="hero-badge">Dataset Explorer</div>
+      <h1 class="hero-title" style="font-size:2.4rem;">
+        EV Market <span class="highlight">Analytics</span>
+      </h1>
+      <p class="hero-sub">Visual insights from the Washington State EV Population dataset.</p>
+    </div>
+  </section>
+
+  <div class="container">
+
+    <!-- Summary numbers -->
+    <div class="summary-bar" id="summaryBar">
+      <div class="stat-card"><div class="stat-icon">🚗</div><div class="stat-number" id="sTotal">—</div><div class="stat-label">Total Vehicles</div></div>
+      <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-number" id="sGood">—</div><div class="stat-label">Good Deals</div></div>
+      <div class="stat-card"><div class="stat-icon">💰</div><div class="stat-number" id="sMsrp">—</div><div class="stat-label">Avg MSRP</div></div>
+      <div class="stat-card"><div class="stat-icon">⚡</div><div class="stat-number" id="sRange">—</div><div class="stat-label">Avg Range (mi)</div></div>
+    </div>
+
+    <!-- Charts grid -->
+    <div class="charts-grid">
+
+      <!-- 1. Good Deal Donut -->
+      <div class="chart-card">
+        <div class="chart-title">Good Deal vs Not a Deal</div>
+        <div class="chart-sub">Distribution of ML labels in the dataset</div>
+        <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+      </div>
+
+      <!-- 2. Vehicles by Year -->
+      <div class="chart-card">
+        <div class="chart-title">Vehicles by Model Year</div>
+        <div class="chart-sub">How many EVs per year in the dataset</div>
+        <div class="chart-wrap"><canvas id="chartYear"></canvas></div>
+      </div>
+
+      <!-- 3. MSRP Distribution -->
+      <div class="chart-card">
+        <div class="chart-title">MSRP Distribution</div>
+        <div class="chart-sub">Price spread across all vehicles with known MSRP</div>
+        <div class="chart-wrap"><canvas id="chartMsrp"></canvas></div>
+      </div>
+
+      <!-- 4. Electric Range Distribution -->
+      <div class="chart-card">
+        <div class="chart-title">Electric Range Distribution</div>
+        <div class="chart-sub">How far vehicles can travel on a full charge</div>
+        <div class="chart-wrap"><canvas id="chartRange"></canvas></div>
+      </div>
+
+      <!-- 5. Top Makes -->
+      <div class="chart-card">
+        <div class="chart-title">Top 10 Makes (Brands)</div>
+        <div class="chart-sub">Most common EV brands in the dataset</div>
+        <div class="chart-wrap"><canvas id="chartMakes"></canvas></div>
+      </div>
+
+      <!-- 6. MSRP by City -->
+      <div class="chart-card">
+        <div class="chart-title">Median MSRP by City</div>
+        <div class="chart-sub">Top 10 cities by number of EVs with known price</div>
+        <div class="chart-wrap"><canvas id="chartCity"></canvas></div>
+      </div>
+
+      <!-- 7. Range vs Price Scatter (wide) -->
+      <div class="chart-card wide">
+        <div class="chart-title">Range vs Price</div>
+        <div class="chart-sub">Each dot is a vehicle — color shows Good Deal (green) vs Not a Deal (red)</div>
+        <div class="chart-wrap tall"><canvas id="chartScatter"></canvas></div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>EV Deal Predictor · ML Project · Data from Kaggle</p>
+  </footer>
+
+  <script>
+  // ── Chart.js global defaults ──────────────────────────────────────────────
+  Chart.defaults.color          = "#6b7585";
+  Chart.defaults.borderColor    = "#252b38";
+  Chart.defaults.font.family    = "Space Grotesk";
+  Chart.defaults.plugins.legend.labels.boxWidth = 12;
+
+  const GREEN  = "#00e676";
+  const CYAN   = "#00bcd4";
+  const RED    = "#ff5252";
+  const PURPLE = "#ab47bc";
+  const ORANGE = "#ff9800";
+  const BLUE   = "#42a5f5";
+  const CARD   = "#161b24";
+
+  // ── Load data from API & render ───────────────────────────────────────────
+  async function loadCharts() {
+    const resp = await fetch("/api/chart-data");
+    const d    = await resp.json();
+
+    renderDonut(d.deal_counts);
+    renderYear(d.year_counts);
+    renderMsrp(d.msrp_hist);
+    renderRange(d.range_hist);
+    renderMakes(d.top_makes);
+    renderCity(d.city_msrp);
+    renderScatter(d.scatter);
+    renderSummary(d.summary);
+  }
+
+  // ── Summary bar ───────────────────────────────────────────────────────────
+  function renderSummary(s) {
+    document.getElementById("sTotal").textContent = s.total.toLocaleString();
+    document.getElementById("sGood").textContent  = s.good_deals.toLocaleString() + " (" + s.good_pct + "%)";
+    document.getElementById("sMsrp").textContent  = "$" + s.avg_msrp.toLocaleString();
+    document.getElementById("sRange").textContent = s.avg_range + " mi";
+  }
+
+  // ── 1. Donut ──────────────────────────────────────────────────────────────
+  function renderDonut(counts) {
+    new Chart(document.getElementById("chartDonut"), {
+      type: "doughnut",
+      data: {
+        labels: ["Not a Deal", "Good Deal"],
+        datasets: [{
+          data: [counts.not_deal, counts.good_deal],
+          backgroundColor: [RED + "cc", GREEN + "cc"],
+          borderColor:     [RED, GREEN],
+          borderWidth: 2,
+          hoverOffset: 8,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: "65%",
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString()} vehicles`
+          }}
+        }
+      }
+    });
+  }
+
+  // ── 2. Year Bar ───────────────────────────────────────────────────────────
+  function renderYear(data) {
+    new Chart(document.getElementById("chartYear"), {
+      type: "bar",
+      data: {
+        labels: data.map(r => r.year),
+        datasets: [{
+          label: "Vehicles",
+          data:  data.map(r => r.count),
+          backgroundColor: CYAN + "99",
+          borderColor:     CYAN,
+          borderWidth: 1, borderRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: "#252b38" } },
+          y: { grid: { color: "#252b38" }, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  // ── 3. MSRP Histogram ─────────────────────────────────────────────────────
+  function renderMsrp(data) {
+    new Chart(document.getElementById("chartMsrp"), {
+      type: "bar",
+      data: {
+        labels: data.map(r => "$" + (r.bin/1000).toFixed(0) + "k"),
+        datasets: [{
+          label: "Vehicles",
+          data:  data.map(r => r.count),
+          backgroundColor: GREEN + "88",
+          borderColor:     GREEN,
+          borderWidth: 1, borderRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: "#252b38" }, ticks: { maxRotation: 45 } },
+          y: { grid: { color: "#252b38" }, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  // ── 4. Range Histogram ────────────────────────────────────────────────────
+  function renderRange(data) {
+    new Chart(document.getElementById("chartRange"), {
+      type: "bar",
+      data: {
+        labels: data.map(r => r.bin + " mi"),
+        datasets: [{
+          label: "Vehicles",
+          data:  data.map(r => r.count),
+          backgroundColor: PURPLE + "88",
+          borderColor:     PURPLE,
+          borderWidth: 1, borderRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: "#252b38" }, ticks: { maxRotation: 45 } },
+          y: { grid: { color: "#252b38" }, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  // ── 5. Top Makes ──────────────────────────────────────────────────────────
+  function renderMakes(data) {
+    const colors = [GREEN,CYAN,PURPLE,ORANGE,BLUE,RED,"#26a69a","#ef5350","#7e57c2","#ffa726"];
+    new Chart(document.getElementById("chartMakes"), {
+      type: "bar",
+      data: {
+        labels: data.map(r => r.make),
+        datasets: [{
+          label: "Vehicles",
+          data:  data.map(r => r.count),
+          backgroundColor: colors.map(c => c + "bb"),
+          borderColor:     colors,
+          borderWidth: 1, borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: "#252b38" }, beginAtZero: true },
+          y: { grid: { color: "#252b38" } }
+        }
+      }
+    });
+  }
+
+  // ── 6. City MSRP ─────────────────────────────────────────────────────────
+  function renderCity(data) {
+    new Chart(document.getElementById("chartCity"), {
+      type: "bar",
+      data: {
+        labels: data.map(r => r.city),
+        datasets: [{
+          label: "Median MSRP ($)",
+          data:  data.map(r => r.median_msrp),
+          backgroundColor: ORANGE + "99",
+          borderColor:     ORANGE,
+          borderWidth: 1, borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: {
+            grid: { color: "#252b38" }, beginAtZero: true,
+            ticks: { callback: v => "$" + (v/1000).toFixed(0) + "k" }
+          },
+          y: { grid: { color: "#252b38" } }
+        }
+      }
+    });
+  }
+
+  // ── 7. Scatter ────────────────────────────────────────────────────────────
+  function renderScatter(data) {
+    const good    = data.filter(r => r.good_deal === 1);
+    const notGood = data.filter(r => r.good_deal === 0);
+
+    new Chart(document.getElementById("chartScatter"), {
+      type: "scatter",
+      data: {
+        datasets: [
+          {
+            label: "Good Deal",
+            data:  good.map(r => ({ x: r.msrp, y: r.range })),
+            backgroundColor: GREEN + "99",
+            borderColor:     GREEN,
+            pointRadius: 5, pointHoverRadius: 7,
+          },
+          {
+            label: "Not a Deal",
+            data:  notGood.map(r => ({ x: r.msrp, y: r.range })),
+            backgroundColor: RED + "55",
+            borderColor:     RED + "99",
+            pointRadius: 3, pointHoverRadius: 5,
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: {
+            label: ctx => ` $${ctx.parsed.x.toLocaleString()} · ${ctx.parsed.y} mi`
+          }}
+        },
+        scales: {
+          x: {
+            grid: { color: "#252b38" },
+            title: { display: true, text: "MSRP ($)", color: "#6b7585" },
+            ticks: { callback: v => "$" + (v/1000).toFixed(0) + "k" }
+          },
+          y: {
+            grid: { color: "#252b38" },
+            title: { display: true, text: "Electric Range (mi)", color: "#6b7585" },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  }
+
+  loadCharts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+models/*.pkl
+models/*.json
+data/*.csv
+notebooks/charts/*.png
+.env
+.DS_Store
+.vscode/
